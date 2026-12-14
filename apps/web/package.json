@@ -9,7 +9,8 @@
     "lint": "next lint",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:verify": "tsx src/db/verify.ts",
-    "test:m1": "tsx src/scripts/verify-m1.ts"
+    "test:m1": "tsx src/scripts/verify-m1.ts",
+    "test:m2": "tsx src/scripts/verify-m2.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",

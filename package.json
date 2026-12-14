@@ -5,6 +5,7 @@
     "dev": "npm --prefix apps/web run dev",
     "build": "npm --prefix apps/web run build",
     "start": "npm --prefix apps/web run start",
-    "test:m1": "npm --prefix apps/web run test:m1"
+    "test:m1": "npm --prefix apps/web run test:m1",
+    "test:m2": "npm --prefix apps/web run test:m2"
   }
 }

@@ -42,7 +42,8 @@ a {
 
 input,
 textarea,
-button {
+button,
+select {
   font: inherit;
 }
 
@@ -107,7 +108,9 @@ button {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select,
+.select {
   width: 100%;
   border-radius: 10px;
   border: 1px solid var(--border);
@@ -117,9 +120,19 @@ button {
 }
 
 .field input:focus,
-.field textarea:focus {
+.field textarea:focus,
+.field select:focus,
+.select:focus {
   outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
   outline-offset: 1px;
+}
+
+.field select:disabled,
+.select:disabled,
+.field textarea:disabled,
+.field input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .badge {

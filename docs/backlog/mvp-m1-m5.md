@@ -76,6 +76,8 @@ flowchart LR
 
 ## M2 Architect
 
+**Implementation status:** Implemented in `apps/web` (interview wizard, specification editor, assumptions, readiness gate).
+
 ### S2.1 — Architect Interview
 
 **Story:** As an Operator, I can complete an Architect Interview for a Decision.

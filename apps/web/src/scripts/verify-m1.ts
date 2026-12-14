@@ -57,7 +57,9 @@ async function main() {
     FROM information_schema.tables
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
   `;
-  const names = new Set(tables.map((t: { table_name: string }) => t.table_name));
+  const names = new Set(
+    tables.map((t) => String((t as { table_name?: string }).table_name ?? "")),
+  );
   for (const t of REQUIRED_TABLES) {
     if (!names.has(t)) throw new Error(`Missing table: ${t}`);
   }

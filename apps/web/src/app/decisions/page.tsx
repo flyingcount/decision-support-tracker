@@ -25,7 +25,7 @@ export default async function DecisionsPage() {
       >
         <div>
           <p className="muted" style={{ margin: 0, letterSpacing: "0.08em", fontSize: "0.75rem" }}>
-            DECISION COUNCIL OS · M1
+            DECISION COUNCIL OS · M2
           </p>
           <h1 style={{ margin: "0.35rem 0 0.25rem", fontSize: "1.9rem" }}>Decisions</h1>
           <p className="muted" style={{ margin: 0 }}>

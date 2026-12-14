@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Decision Council OS",
-  description: "Decision Quality Platform — M1 Foundation",
+  description: "Decision Quality Platform — M2 Architect",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

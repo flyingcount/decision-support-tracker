@@ -120,6 +120,8 @@ flowchart LR
 
 ## M3 Deliberation
 
+**Implementation status:** Implemented in `apps/web` (start deliberation `202`, frozen snapshot, outbox seat jobs, DeliberationReport UI).
+
 ### S3.1 — Start deliberation
 
 **Story:** As an Operator, I can start Deliberation from the current CouncilSpecification (`202` Accepted).

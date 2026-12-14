@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
   type CouncilSpecDraft,
@@ -155,15 +156,21 @@ export function SpecificationEditor({ decisionId, initialDraft, editable }: Prop
           </button>
           {!readiness.ready ? (
             <span className="muted" style={{ fontSize: "0.85rem" }}>
-              Deliberation start (M3) will be blocked until critical fields are filled.
+              Deliberation start is blocked until critical fields are filled.
             </span>
           ) : (
-            <span className="muted" style={{ fontSize: "0.85rem" }}>
-              Critical fields are complete. Deliberation start arrives in M3.
-            </span>
+            <Link href={`/decisions/${decisionId}/deliberation`} className="btn btn-ghost">
+              Go to deliberation
+            </Link>
           )}
         </div>
-      ) : null}
+      ) : (
+        <div>
+          <Link href={`/decisions/${decisionId}/deliberation`} className="btn btn-primary">
+            Open deliberation
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

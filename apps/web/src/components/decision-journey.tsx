@@ -5,7 +5,7 @@ const STEPS = [
   { key: "decision", label: "Decision", href: (id: string) => `/decisions/${id}` },
   { key: "interview", label: "Interview", href: (id: string) => `/decisions/${id}/interview` },
   { key: "specification", label: "Specification", href: (id: string) => `/decisions/${id}/specification` },
-  { key: "deliberation", label: "Deliberation", href: null },
+  { key: "deliberation", label: "Deliberation", href: (id: string) => `/decisions/${id}/deliberation` },
   { key: "assessment", label: "Assessment", href: null },
   { key: "record", label: "Record", href: null },
   { key: "review", label: "Review", href: null },
@@ -78,7 +78,15 @@ export function DecisionJourney({ decisionId, current, status }: Props) {
             opacity: step.href ? 1 : 0.65,
           };
 
-          if (step.href && (state === "done" || state === "current" || step.key === "interview" || step.key === "specification" || step.key === "decision")) {
+          if (
+            step.href &&
+            (state === "done" ||
+              state === "current" ||
+              step.key === "interview" ||
+              step.key === "specification" ||
+              step.key === "deliberation" ||
+              step.key === "decision")
+          ) {
             return (
               <li key={step.key}>
                 <Link href={step.href(decisionId)} style={style} aria-current={state === "current" ? "step" : undefined}>

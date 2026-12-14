@@ -70,13 +70,18 @@ export default async function DecisionDetailPage({ params }: PageProps) {
             <p className="muted" style={{ margin: 0 }}>
               Draft specification is available.{" "}
               {readiness.ready
-                ? "Critical fields are complete for deliberation (M3)."
+                ? "Critical fields are complete — deliberation can start."
                 : `Still missing: ${readiness.missing.join(", ")}.`}
             </p>
             <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
               <Link href={`/decisions/${id}/specification`} className="btn btn-primary">
                 Open specification
               </Link>
+              {readiness.ready ? (
+                <Link href={`/decisions/${id}/deliberation`} className="btn btn-ghost">
+                  Deliberation
+                </Link>
+              ) : null}
               {decision.status === "draft" || decision.status === "specifying" ? (
                 <Link href={`/decisions/${id}/interview`} className="btn btn-ghost">
                   Re-run interview

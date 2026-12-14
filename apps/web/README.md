@@ -1,4 +1,4 @@
-# Decision Council OS — Web (M2 Architect)
+# Decision Council OS — Web (M3 Deliberation)
 
 Modular monolith app for the Decision Quality Platform MVP.
 
@@ -15,6 +15,11 @@ Modular monolith app for the Decision Quality Platform MVP.
 - **S2.1** Guided Architect Interview → draft CouncilSpecification; status `specifying`
 - **S2.2** View/edit CouncilSpecification; critical empty fields block deliberation readiness
 - **S2.3** Assumptions (statement, confidence, status); editable until Decision is `decided`
+
+### M3 Deliberation
+
+- **S3.1** Start deliberation from Spec (`202`); freeze input snapshot; seat jobs via outbox; status `running` → `completed`/`failed`; idempotent `(report_id, seat_key)`
+- **S3.2** View DeliberationReport (stance, risks, recommendation, confidence, dissent + synthesis)
 
 ## Setup
 
@@ -39,6 +44,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ```bash
 npm run test:m1
 npm run test:m2
+npm run test:m3
 ```
 
 ## Journey routes
@@ -49,6 +55,15 @@ npm run test:m2
 | `/decisions/[id]` | Decision + journey shell |
 | `/decisions/[id]/interview` | Guided Architect Interview |
 | `/decisions/[id]/specification` | Spec edit + Assumptions |
+| `/decisions/[id]/deliberation` | Start + DeliberationReport |
+
+## API (M3)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/v1/decisions/{id}/deliberations` | `202 Accepted`; `?process=0` to skip in-process drain |
+| `GET` | `/api/v1/decisions/{id}/deliberations` | Latest report for Decision |
+| `GET` | `/api/v1/deliberations/{id}` | Report + perspectives; `?process=1` drains outbox |
 
 ## Stack
 

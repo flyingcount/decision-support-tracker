@@ -36,15 +36,9 @@ async function handleJob(jobType: string, payload: Record<string, unknown>) {
   }
 
   if (jobType === "deliberation_seat") {
-    // Async seat pattern ready for M3 — same outbox path.
-    const result = await llm.complete({
-      messages: [
-        { role: "system", content: `Seat: ${String(payload.seatKey ?? "unknown")}` },
-        { role: "user", content: String(payload.prompt ?? "") },
-      ],
-      schemaName: "perspective",
-    });
-    return { ok: true as const, result };
+    // Dynamic import avoids a cycle with lib/deliberation (which enqueues jobs).
+    const { runDeliberationSeatJob } = await import("@/lib/deliberation");
+    return runDeliberationSeatJob(payload);
   }
 
   throw new Error(`Unknown job type: ${jobType}`);

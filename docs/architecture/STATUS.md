@@ -2,7 +2,7 @@
 
 **Product posture:** Decision Quality Platform (not Decision Workspace OS).
 
-**Build progress:** M1 Foundation and M2 Architect are implemented in `apps/web`.
+**Build progress:** M1–M5 (Foundation through Record & Learn) are implemented in `apps/web`.
 
 ## Authoritative for MVP
 

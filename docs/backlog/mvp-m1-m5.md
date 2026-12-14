@@ -151,6 +151,8 @@ flowchart LR
 
 ## M4 Assessment
 
+**Implementation status:** Implemented in `apps/web` (start assessment `202`, AssessmentReport UI, decide-support CTAs; no DecisionRecord).
+
 ### S4.1 — Run assessment
 
 **Story:** As an Operator, I can run Assessment from the CouncilSpecification and DeliberationReport.
@@ -178,6 +180,8 @@ flowchart LR
 ---
 
 ## M5 Record & Learn
+
+**Implementation status:** Implemented in `apps/web` (immutable DecisionRecord, OutcomeReview + Lessons, assumption learning updates; status `decided` → `reviewed`).
 
 ### S5.1 — Immutable DecisionRecord
 

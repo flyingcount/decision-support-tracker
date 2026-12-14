@@ -15,13 +15,21 @@ export type AssumptionRow = {
 type Props = {
   decisionId: string;
   initialAssumptions: AssumptionRow[];
+  /** Create + statement edit (until decided). */
   editable: boolean;
+  /** Confidence/status during Outcome Review while decided (M5). */
+  learningEditable?: boolean;
 };
 
 const CONFIDENCE: AssumptionConfidence[] = ["low", "medium", "high"];
 const STATUSES: AssumptionStatus[] = ["open", "validated", "invalidated", "retired"];
 
-export function AssumptionsPanel({ decisionId, initialAssumptions, editable }: Props) {
+export function AssumptionsPanel({
+  decisionId,
+  initialAssumptions,
+  editable,
+  learningEditable = editable,
+}: Props) {
   const router = useRouter();
   const [statement, setStatement] = useState("");
   const [confidence, setConfidence] = useState<AssumptionConfidence>("medium");
@@ -69,7 +77,8 @@ export function AssumptionsPanel({ decisionId, initialAssumptions, editable }: P
       <header>
         <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Assumptions</h2>
         <p className="muted" style={{ margin: "0.35rem 0 0" }}>
-          Track what you are treating as true. Editable until the Decision is decided.
+          Track what you are treating as true. Statements editable until decided; confidence/status
+          can update during Outcome Review.
         </p>
       </header>
 
@@ -119,7 +128,7 @@ export function AssumptionsPanel({ decisionId, initialAssumptions, editable }: P
                   <select
                     className="select"
                     value={row.confidence}
-                    disabled={!editable || pending}
+                    disabled={(!editable && !learningEditable) || pending}
                     onChange={(e) =>
                       patchAssumption(row.id, {
                         confidence: e.target.value as AssumptionConfidence,
@@ -138,7 +147,7 @@ export function AssumptionsPanel({ decisionId, initialAssumptions, editable }: P
                   <select
                     className="select"
                     value={row.status}
-                    disabled={!editable || pending}
+                    disabled={(!editable && !learningEditable) || pending}
                     onChange={(e) =>
                       patchAssumption(row.id, {
                         status: e.target.value as AssumptionStatus,
@@ -195,9 +204,13 @@ export function AssumptionsPanel({ decisionId, initialAssumptions, editable }: P
             </button>
           </div>
         </div>
+      ) : learningEditable ? (
+        <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+          Statements are locked. Confidence and status can still be updated during Outcome Review.
+        </p>
       ) : (
         <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-          Assumptions are locked because this Decision is decided.
+          Assumptions are locked because this Decision is reviewed.
         </p>
       )}
 

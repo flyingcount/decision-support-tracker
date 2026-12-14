@@ -63,6 +63,80 @@ function stubPerspective(request: LlmCompletionRequest): Record<string, unknown>
   };
 }
 
+function stubAssessment(request: LlmCompletionRequest): Record<string, unknown> {
+  const user = [...request.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
+  if (user.includes("FORCE_FAIL")) {
+    throw new Error("Stub LLM forced assessment failure");
+  }
+
+  const optionMatches = [...user.matchAll(/- \[([^\]]+)\] (.+?)(?: \(|$)/gm)];
+  const options =
+    optionMatches.length > 0
+      ? optionMatches.map((m, index) => ({
+          optionId: m[1],
+          optionLabel: m[2].trim(),
+          overall: Math.max(0.45, 0.82 - index * 0.12),
+          criteria: [
+            {
+              criterion: "Success criteria fit",
+              score: Math.max(0.4, 0.8 - index * 0.1),
+              note: "Stub score vs stated criteria",
+            },
+            {
+              criterion: "Constraint safety",
+              score: Math.max(0.45, 0.78 - index * 0.08),
+            },
+          ],
+        }))
+      : [
+          {
+            optionId: "opt_1",
+            optionLabel: "Leading option",
+            overall: 0.74,
+            criteria: [
+              { criterion: "Success criteria fit", score: 0.76 },
+              { criterion: "Constraint safety", score: 0.7 },
+            ],
+          },
+          {
+            optionId: "opt_2",
+            optionLabel: "Alternative option",
+            overall: 0.61,
+            criteria: [
+              { criterion: "Success criteria fit", score: 0.58 },
+              { criterion: "Constraint safety", score: 0.72 },
+            ],
+          },
+        ];
+
+  const top = options[0];
+
+  return {
+    stub: true,
+    tradeoffs: [
+      {
+        title: "Speed vs reversibility",
+        description:
+          "Faster options lock capital sooner; slower paths keep optionality but delay learning.",
+        favors: top?.optionLabel,
+      },
+      {
+        title: "Capacity vs ambition",
+        description:
+          "Council seats disagree on whether current capacity can absorb the leading path.",
+        favors: options[1]?.optionLabel,
+      },
+    ],
+    scores: {
+      summary: "Stub Assessment scores options against success criteria and constraints.",
+      options,
+    },
+    recommendation: `Non-binding: lean toward "${top?.optionLabel ?? "the leading option"}" if the Operator accepts the top risks from deliberation. You decide — Assessment does not create a DecisionRecord.`,
+    confidence: 0.69,
+  };
+}
+
 /** In-process stub adapter — no vendor SDK. */
 export class StubLlmAdapter implements LlmPort {
   async complete(request: LlmCompletionRequest): Promise<LlmCompletionResult> {
@@ -71,6 +145,14 @@ export class StubLlmAdapter implements LlmPort {
         content: JSON.stringify(stubPerspective(request)),
         provider: "stub",
         model: "stub-m3-perspective",
+      };
+    }
+
+    if (request.schemaName === "assessment") {
+      return {
+        content: JSON.stringify(stubAssessment(request)),
+        provider: "stub",
+        model: "stub-m4-assessment",
       };
     }
 

@@ -58,6 +58,7 @@ export default async function SpecificationPage({ params }: PageProps) {
             status: a.status,
           }))}
           editable={assumptionBundle.editable}
+          learningEditable={assumptionBundle.learningEditable}
         />
       </div>
     </main>

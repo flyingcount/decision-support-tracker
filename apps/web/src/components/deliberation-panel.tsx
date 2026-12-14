@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import {
@@ -135,6 +136,11 @@ export function DeliberationPanel({
             >
               Refresh
             </button>
+          ) : null}
+          {report && (report.status === "completed" || report.status === "failed") ? (
+            <Link href={`/decisions/${decisionId}/assessment`} className="btn btn-ghost">
+              Continue to Assessment
+            </Link>
           ) : null}
         </div>
       </section>

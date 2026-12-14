@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { outboxMessages } from "@/db/schema";
 import { getLlmPort } from "@/infrastructure/llm/stub-llm";
 
-export type JobType = "fake_completion" | "deliberation_seat";
+export type JobType = "fake_completion" | "deliberation_seat" | "assessment_run";
 
 export async function enqueueJob(jobType: JobType, payload: Record<string, unknown> = {}) {
   const db = getDb();
@@ -39,6 +39,11 @@ async function handleJob(jobType: string, payload: Record<string, unknown>) {
     // Dynamic import avoids a cycle with lib/deliberation (which enqueues jobs).
     const { runDeliberationSeatJob } = await import("@/lib/deliberation");
     return runDeliberationSeatJob(payload);
+  }
+
+  if (jobType === "assessment_run") {
+    const { runAssessmentJob } = await import("@/lib/assessment");
+    return runAssessmentJob(payload);
   }
 
   throw new Error(`Unknown job type: ${jobType}`);

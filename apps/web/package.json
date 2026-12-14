@@ -11,7 +11,9 @@
     "db:verify": "tsx src/db/verify.ts",
     "test:m1": "tsx src/scripts/verify-m1.ts",
     "test:m2": "tsx src/scripts/verify-m2.ts",
-    "test:m3": "tsx src/scripts/verify-m3.ts"
+    "test:m3": "tsx src/scripts/verify-m3.ts",
+    "test:m4": "tsx src/scripts/verify-m4.ts",
+    "test:m5": "tsx src/scripts/verify-m5.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",

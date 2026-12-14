@@ -10,6 +10,7 @@ import {
   assessSpecReadiness,
   canEditAssumptions,
   canEditSpecification,
+  canUpdateAssumptionLearningFields,
   emptySpecDraft,
 } from "@/domain/architect";
 import { getDecisionForOperator } from "@/lib/decisions";
@@ -174,6 +175,7 @@ export async function listAssumptionsForOperator(decisionId: string, operatorId:
     decision,
     assumptions: rows,
     editable: canEditAssumptions(decision.status),
+    learningEditable: canUpdateAssumptionLearningFields(decision.status),
   };
 }
 
@@ -227,7 +229,18 @@ export async function updateAssumption(input: {
 
   const decision = await getDecisionForOperator(existing.decisionId, input.operatorId);
   if (!decision) throw new Error("Decision not found");
-  if (!canEditAssumptions(decision.status)) {
+
+  const patchingStatement = input.statement !== undefined;
+  const patchingLearning =
+    input.confidence !== undefined || input.status !== undefined;
+
+  if (patchingStatement && !canEditAssumptions(decision.status)) {
+    throw new Error("Assumption statements are locked after the Decision is decided");
+  }
+  if (patchingLearning && !canUpdateAssumptionLearningFields(decision.status)) {
+    throw new Error("Assumptions are locked after the Decision is reviewed");
+  }
+  if (!canEditAssumptions(decision.status) && !patchingLearning) {
     throw new Error("Assumptions are locked after the Decision is decided");
   }
 

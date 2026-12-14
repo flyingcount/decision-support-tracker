@@ -82,6 +82,26 @@ export default async function DecisionDetailPage({ params }: PageProps) {
                   Deliberation
                 </Link>
               ) : null}
+              {["deliberating", "assessing", "decided", "reviewed"].includes(decision.status) ? (
+                <Link href={`/decisions/${id}/assessment`} className="btn btn-ghost">
+                  Assessment
+                </Link>
+              ) : null}
+              {decision.status === "assessing" ? (
+                <Link href={`/decisions/${id}/record`} className="btn btn-ghost">
+                  Record
+                </Link>
+              ) : null}
+              {decision.status === "decided" || decision.status === "reviewed" ? (
+                <>
+                  <Link href={`/decisions/${id}/record`} className="btn btn-ghost">
+                    Record
+                  </Link>
+                  <Link href={`/decisions/${id}/review`} className="btn btn-ghost">
+                    Outcome Review
+                  </Link>
+                </>
+              ) : null}
               {decision.status === "draft" || decision.status === "specifying" ? (
                 <Link href={`/decisions/${id}/interview`} className="btn btn-ghost">
                   Re-run interview

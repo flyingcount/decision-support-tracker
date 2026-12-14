@@ -115,8 +115,17 @@ export function linesFromStrings(values: string[]): string {
   return values.join("\n");
 }
 
+/**
+ * Full assumption create/statement edit (M2).
+ * Confidence/status may still update during Outcome Review while `decided` (M5).
+ */
 export function canEditAssumptions(decisionStatus: string): boolean {
   return decisionStatus !== "decided" && decisionStatus !== "reviewed";
+}
+
+/** Confidence/status during Outcome Review (status `decided`) until `reviewed`. */
+export function canUpdateAssumptionLearningFields(decisionStatus: string): boolean {
+  return canEditAssumptions(decisionStatus) || decisionStatus === "decided";
 }
 
 /** Spec is editable until deliberation starts (snapshot ADR). */

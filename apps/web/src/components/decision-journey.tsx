@@ -6,9 +6,9 @@ const STEPS = [
   { key: "interview", label: "Interview", href: (id: string) => `/decisions/${id}/interview` },
   { key: "specification", label: "Specification", href: (id: string) => `/decisions/${id}/specification` },
   { key: "deliberation", label: "Deliberation", href: (id: string) => `/decisions/${id}/deliberation` },
-  { key: "assessment", label: "Assessment", href: null },
-  { key: "record", label: "Record", href: null },
-  { key: "review", label: "Review", href: null },
+  { key: "assessment", label: "Assessment", href: (id: string) => `/decisions/${id}/assessment` },
+  { key: "record", label: "Record", href: (id: string) => `/decisions/${id}/record` },
+  { key: "review", label: "Review", href: (id: string) => `/decisions/${id}/review` },
 ] as const;
 
 export type JourneyStep = (typeof STEPS)[number]["key"];
@@ -85,6 +85,9 @@ export function DecisionJourney({ decisionId, current, status }: Props) {
               step.key === "interview" ||
               step.key === "specification" ||
               step.key === "deliberation" ||
+              step.key === "assessment" ||
+              step.key === "record" ||
+              step.key === "review" ||
               step.key === "decision")
           ) {
             return (
@@ -98,9 +101,7 @@ export function DecisionJourney({ decisionId, current, status }: Props) {
 
           return (
             <li key={step.key}>
-              <span style={style} title={step.href ? undefined : "Arrives in a later milestone"}>
-                {step.label}
-              </span>
+              <span style={style}>{step.label}</span>
             </li>
           );
         })}

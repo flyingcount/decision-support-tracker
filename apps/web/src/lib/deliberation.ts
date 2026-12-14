@@ -9,6 +9,8 @@ import {
 import { assertReadyForDeliberation, type SeatCharge } from "@/domain/architect";
 import {
   buildSeatPrompt,
+  buildSeatSystemPrompt,
+  perspectiveJsonSchema,
   buildSynthesis,
   parsePerspectiveOutput,
   seatsFromSnapshot,
@@ -70,6 +72,7 @@ function asSnapshot(value: unknown): DeliberationInputSnapshot {
       optionsUnderTest: row.specification?.optionsUnderTest ?? [],
       constraints: row.specification?.constraints ?? [],
       successCriteria: row.specification?.successCriteria ?? [],
+      criterionWeights: row.specification?.criterionWeights ?? {},
       seatCharges: row.specification?.seatCharges ?? [],
     }),
     assumptions: Array.isArray(row.assumptions)
@@ -438,20 +441,19 @@ export async function runDeliberationSeatJob(payload: Record<string, unknown>) {
     throw new Error(`Seat ${seatKey} not found in frozen input snapshot`);
   }
 
-  const { getLlmPort } = await import("@/infrastructure/llm/stub-llm");
+  const { getLlmPort } = await import("@/infrastructure/llm");
   const llm = getLlmPort();
   const prompt = buildSeatPrompt({ seat, snapshot });
 
   try {
     const result = await llm.complete({
       messages: [
-        {
-          role: "system",
-          content: `You are the ${seat.label} council seat (${seat.seatKey}). ${seat.charge}`,
-        },
+        { role: "system", content: buildSeatSystemPrompt(seat) },
         { role: "user", content: prompt },
       ],
       schemaName: "perspective",
+      responseSchema: perspectiveJsonSchema,
+      temperature: 0.7,
     });
 
     const fields = parsePerspectiveOutput(result.content);

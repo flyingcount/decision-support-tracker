@@ -7,7 +7,9 @@ import {
   refreshAssessmentAction,
   startAssessmentAction,
 } from "@/app/assessment-actions";
+import { STUB_PROVIDER } from "@/domain/llm-port";
 import type { AssessmentReportView } from "@/lib/assessment";
+import { StubNotice } from "@/components/stub-notice";
 
 type Props = {
   decisionId: string;
@@ -177,8 +179,11 @@ export function AssessmentPanel({
 }
 
 function ReportDetails({ report }: { report: AssessmentReportView }) {
+  const isStub = report.scores.generatedBy?.provider === STUB_PROVIDER;
+  const weighted = report.scores.method === "weighted_average";
   return (
     <>
+      {isStub ? <StubNotice what="This assessment" /> : null}
       {report.recommendation && report.status === "completed" ? (
         <section className="card" style={{ display: "grid", gap: "0.65rem" }}>
           <header style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
@@ -224,6 +229,15 @@ function ReportDetails({ report }: { report: AssessmentReportView }) {
             {report.scores.summary}
           </p>
         ) : null}
+        {weighted ? (
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            Overall = weighted average of criterion scores, using your weights from the
+            specification (score × weight ÷ total weight).
+            {report.scores.generatedBy && !isStub
+              ? ` Criterion scores by ${report.scores.generatedBy.model}.`
+              : ""}
+          </p>
+        ) : null}
         {report.scores.options.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             No option scores recorded.
@@ -249,7 +263,10 @@ function ReportDetails({ report }: { report: AssessmentReportView }) {
                     flexWrap: "wrap",
                   }}
                 >
-                  <strong>{o.optionLabel}</strong>
+                  <strong>
+                    {o.rank ? `#${o.rank} ` : ""}
+                    {o.optionLabel}
+                  </strong>
                   <span className="badge">overall {o.overall.toFixed(2)}</span>
                 </header>
                 {o.criteria.length ? (
@@ -257,6 +274,14 @@ function ReportDetails({ report }: { report: AssessmentReportView }) {
                     {o.criteria.map((c) => (
                       <li key={`${o.optionId}-${c.criterion}`}>
                         {c.criterion}: {c.score.toFixed(2)}
+                        {c.weight !== undefined ? (
+                          <span className="muted" style={{ marginLeft: "0.35rem", fontSize: "0.85rem" }}>
+                            × weight {c.weight}
+                            {c.contribution !== undefined
+                              ? ` → +${c.contribution.toFixed(2)}`
+                              : ""}
+                          </span>
+                        ) : null}
                         {c.note ? (
                           <span className="muted" style={{ marginLeft: "0.35rem" }}>
                             — {c.note}

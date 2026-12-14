@@ -75,33 +75,18 @@ export function DecisionJourney({ decisionId, current, status }: Props) {
                 : state === "done"
                   ? "var(--text)"
                   : "var(--muted)",
-            opacity: step.href ? 1 : 0.65,
           };
 
-          if (
-            step.href &&
-            (state === "done" ||
-              state === "current" ||
-              step.key === "interview" ||
-              step.key === "specification" ||
-              step.key === "deliberation" ||
-              step.key === "assessment" ||
-              step.key === "record" ||
-              step.key === "review" ||
-              step.key === "decision")
-          ) {
-            return (
-              <li key={step.key}>
-                <Link href={step.href(decisionId)} style={style} aria-current={state === "current" ? "step" : undefined}>
-                  {step.label}
-                </Link>
-              </li>
-            );
-          }
-
+          // Every step page renders its own gating message, so all steps stay navigable.
           return (
             <li key={step.key}>
-              <span style={style}>{step.label}</span>
+              <Link
+                href={step.href(decisionId)}
+                style={style}
+                aria-current={state === "current" ? "step" : undefined}
+              >
+                {step.label}
+              </Link>
             </li>
           );
         })}

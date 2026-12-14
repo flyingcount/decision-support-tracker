@@ -5,6 +5,8 @@ import { DecisionJourney } from "@/components/decision-journey";
 import { canEditSpecification } from "@/domain/architect";
 import { getSpecificationForOperator } from "@/lib/architect";
 import { getSession } from "@/lib/auth";
+import { listRecentLessonsForOperator } from "@/lib/learning";
+import { PastLessonsCard } from "@/components/review-widgets";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -20,6 +22,9 @@ export default async function ArchitectInterviewPage({ params }: PageProps) {
 
   const { decision, specification, draft } = bundle;
   const locked = !canEditSpecification(decision.status);
+  const pastLessons = locked
+    ? []
+    : await listRecentLessonsForOperator(session.id, { limit: 5, excludeDecisionId: id });
 
   return (
     <main className="shell">
@@ -49,12 +54,17 @@ export default async function ArchitectInterviewPage({ params }: PageProps) {
           </Link>
         </section>
       ) : (
+        <>
+        <div style={{ marginBottom: "1.25rem" }}>
+          <PastLessonsCard lessons={pastLessons} />
+        </div>
         <ArchitectInterview
           decisionId={id}
           question={decision.question}
           context={decision.context}
           initialDraft={specification ? draft : null}
         />
+        </>
       )}
     </main>
   );

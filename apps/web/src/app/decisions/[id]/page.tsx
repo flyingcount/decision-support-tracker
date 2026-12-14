@@ -25,6 +25,7 @@ export default async function DecisionDetailPage({ params }: PageProps) {
     optionsUnderTest: [],
     constraints: [],
     successCriteria: [],
+    criterionWeights: {},
     seatCharges: [],
   });
 

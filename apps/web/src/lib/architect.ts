@@ -8,6 +8,7 @@ import {
   type SpecOption,
   type SeatCharge,
   assessSpecReadiness,
+  normalizeCriterionWeights,
   canEditAssumptions,
   canEditSpecification,
   canUpdateAssumptionLearningFields,
@@ -61,13 +62,16 @@ export function rowToDraft(row: {
   optionsUnderTest: unknown;
   constraints: unknown;
   successCriteria: unknown;
+  criterionWeights?: unknown;
   seatCharges: unknown;
 }): CouncilSpecDraft {
+  const successCriteria = asStringArray(row.successCriteria);
   return {
     problemFraming: row.problemFraming ?? "",
     optionsUnderTest: asOptions(row.optionsUnderTest),
     constraints: asStringArray(row.constraints),
-    successCriteria: asStringArray(row.successCriteria),
+    successCriteria,
+    criterionWeights: normalizeCriterionWeights(successCriteria, row.criterionWeights),
     seatCharges: asSeatCharges(row.seatCharges),
   };
 }
@@ -115,6 +119,10 @@ export async function completeArchitectInterview(input: {
     optionsUnderTest: input.draft.optionsUnderTest,
     constraints: input.draft.constraints,
     successCriteria: input.draft.successCriteria,
+    criterionWeights: normalizeCriterionWeights(
+      input.draft.successCriteria,
+      input.draft.criterionWeights,
+    ),
     seatCharges: input.draft.seatCharges,
     updatedAt: new Date(),
   };

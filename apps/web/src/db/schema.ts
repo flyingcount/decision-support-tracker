@@ -1,4 +1,5 @@
 import {
+  date,
   integer,
   jsonb,
   numeric,
@@ -40,6 +41,7 @@ export const councilSpecifications = pgTable("council_specifications", {
   optionsUnderTest: jsonb("options_under_test").notNull().default([]),
   constraints: jsonb("constraints").notNull().default([]),
   successCriteria: jsonb("success_criteria").notNull().default([]),
+  criterionWeights: jsonb("criterion_weights").notNull().default({}),
   seatCharges: jsonb("seat_charges").notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -123,6 +125,12 @@ export const decisionRecords = pgTable("decision_records", {
     .notNull()
     .references(() => operators.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Calibration (migration 0002) — nullable for records created before it.
+  expectedOutcome: text("expected_outcome"),
+  confidencePct: integer("confidence_pct"),
+  preMortem: text("pre_mortem"),
+  keyAssumptions: jsonb("key_assumptions"),
+  reviewDueAt: date("review_due_at", { mode: "string" }),
 });
 
 export const outcomeReviews = pgTable("outcome_reviews", {
@@ -133,6 +141,7 @@ export const outcomeReviews = pgTable("outcome_reviews", {
     .unique(),
   verdict: text("verdict").notNull().default(""),
   notes: text("notes").notNull().default(""),
+  resultVsExpectation: text("result_vs_expectation"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -147,6 +156,11 @@ export const lessons = pgTable("lessons", {
   }),
   body: text("body").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const schemaMigrations = pgTable("schema_migrations", {
+  name: text("name").primaryKey(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const outboxMessages = pgTable("outbox_messages", {

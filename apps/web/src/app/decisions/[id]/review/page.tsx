@@ -88,6 +88,7 @@ export default async function OutcomeReviewPage({ params }: PageProps) {
         canComplete={canComplete}
         blockedReason={blockedReason}
         initialReview={review}
+        record={record}
         initialLessons={lessons}
         assumptions={(assumptionBundle?.assumptions ?? []).map((a) => ({
           id: a.id,

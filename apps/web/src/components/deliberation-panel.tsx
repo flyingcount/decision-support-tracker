@@ -7,7 +7,9 @@ import {
   refreshDeliberationAction,
   startDeliberationAction,
 } from "@/app/deliberation-actions";
+import { STUB_PROVIDER, providerOf } from "@/domain/llm-port";
 import type { DeliberationReportView } from "@/lib/deliberation";
+import { StubBadge, StubNotice } from "@/components/stub-notice";
 
 type Props = {
   decisionId: string;
@@ -155,9 +157,11 @@ function ReportDetails({ report }: { report: DeliberationReportView }) {
   const seatLabels = new Map(
     snapshot.specification.seatCharges.map((s) => [s.seatKey, s.label]),
   );
+  const anyStub = report.perspectives.some((p) => providerOf(p.rawOutput) === STUB_PROVIDER);
 
   return (
     <>
+      {anyStub ? <StubNotice what="These council perspectives" /> : null}
       <section className="card" style={{ display: "grid", gap: "0.75rem" }}>
         <h3 style={{ margin: 0, fontSize: "1rem" }}>Input snapshot</h3>
         <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
@@ -213,9 +217,12 @@ function ReportDetails({ report }: { report: DeliberationReportView }) {
                     ({p.seatKey})
                   </span>
                 </h4>
-                {p.confidence !== null ? (
-                  <span className="badge">confidence {p.confidence.toFixed(2)}</span>
-                ) : null}
+                <span style={{ display: "flex", gap: "0.4rem" }}>
+                  {providerOf(p.rawOutput) === STUB_PROVIDER ? <StubBadge /> : null}
+                  {p.confidence !== null ? (
+                    <span className="badge">confidence {p.confidence.toFixed(2)}</span>
+                  ) : null}
+                </span>
               </header>
               <div>
                 <strong style={{ fontSize: "0.8rem" }}>Stance</strong>

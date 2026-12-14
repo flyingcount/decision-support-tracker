@@ -1,14 +1,28 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { assumptions, decisions, lessons, outcomeReviews } from "@/db/schema";
+import {
+  assumptions,
+  decisionRecords,
+  decisions,
+  lessons,
+  outcomeReviews,
+} from "@/db/schema";
 import type { AssumptionConfidence, AssumptionStatus } from "@/domain/architect";
 import {
   canCompleteOutcomeReview,
   canUpdateAssumptionLearning,
   parseLessonBody,
   parseOutcomeReviewInput,
+  summarizeCalibration,
   type AssumptionLearningPatch,
+  type CalibrationSummary,
+  type ResultVsExpectation,
 } from "@/domain/learning";
+import {
+  buildDueReviewList,
+  todayIso,
+  type ClassifiedDueReview,
+} from "@/domain/review-schedule";
 import { getDecisionForOperator } from "@/lib/decisions";
 import { getDecisionRecordForOperator } from "@/lib/record";
 
@@ -17,6 +31,7 @@ export type OutcomeReviewView = {
   decisionId: string;
   verdict: string;
   notes: string;
+  resultVsExpectation: ResultVsExpectation | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -35,6 +50,7 @@ function mapReview(row: typeof outcomeReviews.$inferSelect): OutcomeReviewView {
     decisionId: row.decisionId,
     verdict: row.verdict,
     notes: row.notes,
+    resultVsExpectation: (row.resultVsExpectation as ResultVsExpectation | null) ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -90,6 +106,7 @@ export async function completeOutcomeReview(input: {
   body: {
     verdict?: unknown;
     notes?: unknown;
+    resultVsExpectation?: unknown;
     lesson?: unknown;
     assumptionUpdates?: AssumptionLearningPatch[];
   };
@@ -148,6 +165,7 @@ export async function completeOutcomeReview(input: {
       decisionId: input.decisionId,
       verdict: parsed.verdict,
       notes: parsed.notes,
+      resultVsExpectation: parsed.resultVsExpectation,
     })
     .returning();
 
@@ -259,4 +277,83 @@ async function applyAssumptionLearningPatch(input: {
     .update(assumptions)
     .set(patch)
     .where(eq(assumptions.id, input.patch.assumptionId));
+}
+
+/** Decided-but-not-reviewed decisions with a review date: overdue first, then due soon. */
+export async function listDueReviewsForOperator(
+  operatorId: string,
+  options: { today?: string; soonDays?: number; includeUpcoming?: boolean } = {},
+): Promise<ClassifiedDueReview[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      decisionId: decisions.id,
+      question: decisions.question,
+      reviewDueAt: decisionRecords.reviewDueAt,
+    })
+    .from(decisionRecords)
+    .innerJoin(decisions, eq(decisions.id, decisionRecords.decisionId))
+    .where(
+      and(
+        eq(decisions.operatorId, operatorId),
+        eq(decisions.status, "decided"),
+        isNotNull(decisionRecords.reviewDueAt),
+      ),
+    );
+
+  return buildDueReviewList(
+    rows.map((r) => ({ decisionId: r.decisionId, question: r.question, reviewDueAt: r.reviewDueAt! })),
+    options.today ?? todayIso(),
+    { soonDays: options.soonDays, includeUpcoming: options.includeUpcoming },
+  );
+}
+
+export type PastLessonView = {
+  id: string;
+  decisionId: string;
+  question: string;
+  body: string;
+  createdAt: Date;
+};
+
+/** Most recent lessons across the operator's decisions (optionally excluding one decision). */
+export async function listRecentLessonsForOperator(
+  operatorId: string,
+  options: { limit?: number; excludeDecisionId?: string } = {},
+): Promise<PastLessonView[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: lessons.id,
+      decisionId: lessons.decisionId,
+      question: decisions.question,
+      body: lessons.body,
+      createdAt: lessons.createdAt,
+    })
+    .from(lessons)
+    .innerJoin(decisions, eq(decisions.id, lessons.decisionId))
+    .where(eq(decisions.operatorId, operatorId))
+    .orderBy(desc(lessons.createdAt))
+    .limit((options.limit ?? 5) + 1);
+
+  return rows
+    .filter((r) => r.decisionId !== options.excludeDecisionId)
+    .slice(0, options.limit ?? 5);
+}
+
+/** Stated confidence vs how reviewed outcomes actually landed. */
+export async function getCalibrationSummaryForOperator(
+  operatorId: string,
+): Promise<CalibrationSummary> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      confidencePct: decisionRecords.confidencePct,
+      resultVsExpectation: outcomeReviews.resultVsExpectation,
+    })
+    .from(outcomeReviews)
+    .innerJoin(decisions, eq(decisions.id, outcomeReviews.decisionId))
+    .leftJoin(decisionRecords, eq(decisionRecords.decisionId, outcomeReviews.decisionId))
+    .where(eq(decisions.operatorId, operatorId));
+  return summarizeCalibration(rows);
 }

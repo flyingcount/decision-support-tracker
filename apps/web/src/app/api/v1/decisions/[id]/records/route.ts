@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { DecisionRecordBody } from "@/domain/record";
 import { getSession } from "@/lib/auth";
 import {
   createDecisionRecord,
@@ -43,11 +44,7 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   const { id } = await context.params;
-  const body = (await request.json().catch(() => null)) as {
-    chosenOptions?: unknown;
-    rationale?: unknown;
-    dissent?: unknown;
-  } | null;
+  const body = (await request.json().catch(() => null)) as DecisionRecordBody | null;
 
   if (!body) {
     return NextResponse.json(

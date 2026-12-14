@@ -5,12 +5,23 @@ import { FakeJobButton } from "@/components/fake-job-button";
 import { signOutAction } from "@/app/actions";
 import { getSession } from "@/lib/auth";
 import { listDecisionsForOperator } from "@/lib/decisions";
+import {
+  getCalibrationSummaryForOperator,
+  listDueReviewsForOperator,
+  listRecentLessonsForOperator,
+} from "@/lib/learning";
+import { CalibrationCard, DueReviewsCard, PastLessonsCard } from "@/components/review-widgets";
 
 export default async function DecisionsPage() {
   const session = await getSession();
   if (!session) redirect("/sign-in");
 
-  const rows = await listDecisionsForOperator(session.id);
+  const [rows, dueReviews, calibration, pastLessons] = await Promise.all([
+    listDecisionsForOperator(session.id),
+    listDueReviewsForOperator(session.id, { includeUpcoming: true }),
+    getCalibrationSummaryForOperator(session.id),
+    listRecentLessonsForOperator(session.id, { limit: 5 }),
+  ]);
 
   return (
     <main className="shell">
@@ -40,7 +51,10 @@ export default async function DecisionsPage() {
       </header>
 
       <div style={{ display: "grid", gap: "1.25rem" }}>
+        <DueReviewsCard items={dueReviews.slice(0, 10)} />
+        <CalibrationCard summary={calibration} />
         <CreateDecisionForm />
+        <PastLessonsCard lessons={pastLessons} title="Before you frame a new decision: past lessons" />
         <FakeJobButton />
 
         <section className="card">

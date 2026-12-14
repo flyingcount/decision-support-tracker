@@ -7,10 +7,12 @@ import {
   perspectives,
 } from "@/db/schema";
 import {
+  assessmentJsonSchema,
   buildAssessmentPrompt,
   isReadyToDecide,
   parseAssessmentOutput,
   type AssessmentFields,
+  type AssessmentGeneratedBy,
   type AssessmentScores,
   type AssessmentTradeoff,
 } from "@/domain/assessment";
@@ -77,15 +79,20 @@ function asScores(value: unknown): AssessmentScores {
         optionId: String(row.optionId ?? `opt_${index + 1}`),
         optionLabel: String(row.optionLabel ?? row.label ?? `Option ${index + 1}`),
         overall: asConfidence(row.overall) ?? 0.5,
+        ...(asConfidence(row.rank) !== null ? { rank: asConfidence(row.rank) as number } : {}),
         criteria: criteriaRaw
           .map((c) => {
             if (!c || typeof c !== "object") return null;
             const crit = c as Record<string, unknown>;
             const criterion = String(crit.criterion ?? "").trim();
             if (!criterion) return null;
+            const weight = asConfidence(crit.weight);
+            const contribution = asConfidence(crit.contribution);
             return {
               criterion,
               score: asConfidence(crit.score) ?? 0.5,
+              ...(weight !== null ? { weight } : {}),
+              ...(contribution !== null ? { contribution } : {}),
               ...(String(crit.note ?? "").trim()
                 ? { note: String(crit.note).trim() }
                 : {}),
@@ -96,10 +103,30 @@ function asScores(value: unknown): AssessmentScores {
     })
     .filter((o): o is NonNullable<typeof o> => Boolean(o));
 
+  const generatedBy = asGeneratedBy(root.generatedBy);
+  const weights =
+    root.weights && typeof root.weights === "object" && !Array.isArray(root.weights)
+      ? Object.fromEntries(
+          Object.entries(root.weights as Record<string, unknown>)
+            .map(([k, v]) => [k, Number(v)] as const)
+            .filter(([, v]) => Number.isFinite(v)),
+        )
+      : undefined;
   return {
     options,
     ...(typeof root.summary === "string" ? { summary: root.summary } : {}),
+    ...(root.method === "weighted_average" ? { method: "weighted_average" as const } : {}),
+    ...(weights ? { weights } : {}),
+    ...(generatedBy ? { generatedBy } : {}),
   };
+}
+
+function asGeneratedBy(value: unknown): AssessmentGeneratedBy | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const provider = String(row.provider ?? "").trim();
+  if (!provider) return null;
+  return { provider, model: String(row.model ?? "") };
 }
 
 function asSynthesis(value: unknown): DeliberationSynthesis | null {
@@ -372,6 +399,7 @@ export async function runAssessmentJob(payload: Record<string, unknown>) {
     optionsUnderTest: snapshot.specification?.optionsUnderTest ?? [],
     constraints: snapshot.specification?.constraints ?? [],
     successCriteria: snapshot.specification?.successCriteria ?? [],
+    criterionWeights: snapshot.specification?.criterionWeights ?? {},
     seatCharges: snapshot.specification?.seatCharges ?? [],
   });
 
@@ -392,7 +420,7 @@ export async function runAssessmentJob(payload: Record<string, unknown>) {
       },
     }));
 
-  const { getLlmPort } = await import("@/infrastructure/llm/stub-llm");
+  const { getLlmPort } = await import("@/infrastructure/llm");
   const llm = getLlmPort();
   const prompt = buildAssessmentPrompt({
     decision: {
@@ -415,14 +443,19 @@ export async function runAssessmentJob(payload: Record<string, unknown>) {
         {
           role: "system",
           content:
-            "You are the Assessment Engine. Score options, surface tradeoffs, and give a non-binding recommendation. Never create a DecisionRecord. The Operator decides.",
+            "You are the Assessment Engine for a personal decision tool. Score each option against each weighted success criterion on its merits, surface the tradeoffs that separate the options, and give a non-binding recommendation. Never create a DecisionRecord. The operator decides. Respond only with JSON matching the provided schema.",
         },
         { role: "user", content: prompt },
       ],
       schemaName: "assessment",
+      responseSchema: assessmentJsonSchema,
+      temperature: 0.2,
     });
 
-    const fields = parseAssessmentOutput(result.content);
+    const fields = parseAssessmentOutput(result.content, specification, {
+      provider: result.provider,
+      model: result.model,
+    });
     await completeAssessmentReport(assessmentId, fields);
     return { ok: true as const, fields };
   } catch (error) {

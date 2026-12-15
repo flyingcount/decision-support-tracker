@@ -5,7 +5,11 @@ import { useState, useTransition } from "react";
 import {
   type CouncilSpecDraft,
   type SeatCharge,
+  MAX_CRITERION_WEIGHT,
+  MIN_CRITERION_WEIGHT,
   assessSpecReadiness,
+  normalizeCriterionWeights,
+  weightFor,
   linesFromOptions,
   linesFromStrings,
   normalizeLines,
@@ -24,6 +28,7 @@ export function SpecificationEditor({ decisionId, initialDraft, editable }: Prop
   const [optionsText, setOptionsText] = useState(linesFromOptions(initialDraft.optionsUnderTest));
   const [constraintsText, setConstraintsText] = useState(linesFromStrings(initialDraft.constraints));
   const [criteriaText, setCriteriaText] = useState(linesFromStrings(initialDraft.successCriteria));
+  const [weights, setWeights] = useState<Record<string, number>>(initialDraft.criterionWeights);
   const [seats, setSeats] = useState<SeatCharge[]>(initialDraft.seatCharges.map((s) => ({ ...s })));
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,8 +39,13 @@ export function SpecificationEditor({ decisionId, initialDraft, editable }: Prop
     optionsUnderTest: optionsFromLines(optionsText),
     constraints: normalizeLines(constraintsText),
     successCriteria: normalizeLines(criteriaText),
+    criterionWeights: normalizeCriterionWeights(normalizeLines(criteriaText), weights),
     seatCharges: seats,
   };
+  const totalWeight = draft.successCriteria.reduce(
+    (sum, c) => sum + weightFor(c, draft.criterionWeights),
+    0,
+  );
   const readiness = assessSpecReadiness(draft);
 
   function save() {
@@ -122,6 +132,43 @@ export function SpecificationEditor({ decisionId, initialDraft, editable }: Prop
           onChange={(e) => setCriteriaText(e.target.value)}
         />
       </div>
+
+      {draft.successCriteria.length > 0 ? (
+        <div style={{ display: "grid", gap: "0.5rem" }}>
+          <h3 style={{ margin: 0, fontSize: "0.95rem" }}>Criterion weights</h3>
+          <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+            1 = minor, 5 = critical. Assessment scores each option per criterion and the overall
+            score is the weighted average of these.
+          </p>
+          {draft.successCriteria.map((criterion) => {
+            const weight = weightFor(criterion, draft.criterionWeights);
+            return (
+              <label
+                key={criterion}
+                style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}
+              >
+                <input
+                  type="range"
+                  min={MIN_CRITERION_WEIGHT}
+                  max={MAX_CRITERION_WEIGHT}
+                  step={1}
+                  value={weight}
+                  disabled={!editable}
+                  aria-label={`Weight for ${criterion}`}
+                  onChange={(e) =>
+                    setWeights((prev) => ({ ...prev, [criterion]: Number(e.target.value) }))
+                  }
+                />
+                <span className="badge">{weight}</span>
+                <span style={{ flex: 1, minWidth: 160 }}>{criterion}</span>
+                <span className="muted" style={{ fontSize: "0.8rem" }}>
+                  {totalWeight ? Math.round((weight / totalWeight) * 100) : 0}% of overall
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      ) : null}
 
       <div style={{ display: "grid", gap: "0.75rem" }}>
         <h3 style={{ margin: 0, fontSize: "0.95rem" }}>Seat charges</h3>

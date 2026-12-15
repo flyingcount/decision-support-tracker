@@ -17,8 +17,47 @@ export type CouncilSpecDraft = {
   optionsUnderTest: SpecOption[];
   constraints: string[];
   successCriteria: string[];
+  /**
+   * Weight per success criterion (keyed by the criterion text), 1 (minor) to 5 (critical).
+   * Criteria without an entry use DEFAULT_CRITERION_WEIGHT.
+   */
+  criterionWeights: Record<string, number>;
   seatCharges: SeatCharge[];
 };
+
+export const MIN_CRITERION_WEIGHT = 1;
+export const MAX_CRITERION_WEIGHT = 5;
+export const DEFAULT_CRITERION_WEIGHT = 3;
+
+function clampWeight(value: unknown): number | null {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_CRITERION_WEIGHT, Math.max(MIN_CRITERION_WEIGHT, Math.round(n)));
+}
+
+/** Weight for one criterion, falling back to the default when unset or invalid. */
+export function weightFor(criterion: string, weights: Record<string, number> | undefined): number {
+  return clampWeight(weights?.[criterion]) ?? DEFAULT_CRITERION_WEIGHT;
+}
+
+/**
+ * Keep only weights for criteria that exist, clamped to 1–5 integers.
+ * Every current criterion gets an explicit entry so the snapshot is self-describing.
+ */
+export function normalizeCriterionWeights(
+  criteria: string[],
+  weights: unknown,
+): Record<string, number> {
+  const source =
+    weights && typeof weights === "object" && !Array.isArray(weights)
+      ? (weights as Record<string, unknown>)
+      : {};
+  const out: Record<string, number> = {};
+  for (const criterion of criteria) {
+    out[criterion] = clampWeight(source[criterion]) ?? DEFAULT_CRITERION_WEIGHT;
+  }
+  return out;
+}
 
 export type AssumptionConfidence = "low" | "medium" | "high";
 export type AssumptionStatus = "open" | "validated" | "invalidated" | "retired";
@@ -89,6 +128,7 @@ export function emptySpecDraft(): CouncilSpecDraft {
     optionsUnderTest: [],
     constraints: [],
     successCriteria: [],
+    criterionWeights: {},
     seatCharges: DEFAULT_SEAT_CHARGES.map((s) => ({ ...s })),
   };
 }

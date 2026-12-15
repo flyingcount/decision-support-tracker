@@ -1,7 +1,7 @@
-import { and, asc, eq, lte } from "drizzle-orm";
+import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { outboxMessages } from "@/db/schema";
-import { getLlmPort } from "@/infrastructure/llm/stub-llm";
+import { getLlmPort } from "@/infrastructure/llm";
 
 export type JobType = "fake_completion" | "deliberation_seat" | "assessment_run";
 
@@ -57,7 +57,9 @@ export async function processOutbox(limit = 10) {
   const pending = await db
     .select()
     .from(outboxMessages)
-    .where(and(eq(outboxMessages.status, "pending"), lte(outboxMessages.availableAt, now)))
+    // Compare against the database clock: available_at defaults to now() with microsecond
+    // precision, so a JS Date (ms precision, app clock) can miss jobs enqueued a moment ago.
+    .where(and(eq(outboxMessages.status, "pending"), lte(outboxMessages.availableAt, sql`now()`)))
     .orderBy(asc(outboxMessages.availableAt))
     .limit(limit);
 

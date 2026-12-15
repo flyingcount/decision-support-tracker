@@ -64,6 +64,10 @@ export async function PUT(request: Request, context: RouteContext) {
     successCriteria: Array.isArray(body.successCriteria)
       ? body.successCriteria.map(String)
       : [],
+    criterionWeights:
+      body.criterionWeights && typeof body.criterionWeights === "object"
+        ? (body.criterionWeights as Record<string, number>)
+        : {},
     seatCharges: Array.isArray(body.seatCharges) ? body.seatCharges : [],
   };
 

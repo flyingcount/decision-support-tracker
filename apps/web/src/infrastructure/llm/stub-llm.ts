@@ -1,4 +1,16 @@
-import type { LlmCompletionRequest, LlmCompletionResult, LlmPort } from "@/domain/llm-port";
+import {
+  STUB_PROVIDER,
+  type LlmCompletionRequest,
+  type LlmCompletionResult,
+  type LlmPort,
+} from "@/domain/llm-port";
+import { ASSESSMENT_TARGETS_MARKER } from "@/domain/assessment";
+
+/**
+ * In-process stub adapter used when OPENAI_API_KEY is not set.
+ * Output is placeholder text so the flow can be exercised end to end; the UI labels it as stub.
+ */
+export { STUB_PROVIDER };
 
 function seatKeyFromSystem(messages: LlmCompletionRequest["messages"]): string {
   const system = messages.find((m) => m.role === "system")?.content ?? "";
@@ -6,11 +18,13 @@ function seatKeyFromSystem(messages: LlmCompletionRequest["messages"]): string {
   return match?.[1]?.toLowerCase() ?? "seat";
 }
 
+function lastUser(request: LlmCompletionRequest): string {
+  return [...request.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+}
+
 function stubPerspective(request: LlmCompletionRequest): Record<string, unknown> {
   const seatKey = seatKeyFromSystem(request.messages);
-  const user = [...request.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-
-  if (user.includes("FORCE_FAIL")) {
+  if (lastUser(request).includes("FORCE_FAIL")) {
     throw new Error("Stub LLM forced failure");
   }
 
@@ -19,121 +33,94 @@ function stubPerspective(request: LlmCompletionRequest): Record<string, unknown>
     { stance: string; risks: string[]; recommendation: string; confidence: number; dissent: string }
   > = {
     advocate: {
-      stance: "Favor the strongest option that meets success criteria.",
+      stance: "[Stub] Favor the strongest option that meets the weighted success criteria.",
       risks: ["Overconfidence in upside", "Underestimated transition cost"],
-      recommendation: "Advance the leading option with clear success checkpoints.",
-      confidence: 0.72,
+      recommendation: "[Stub] Advance the leading option with clear success checkpoints.",
+      confidence: 0.5,
       dissent: "",
     },
     skeptic: {
-      stance: "Challenge optimistic assumptions and hidden costs.",
+      stance: "[Stub] Challenge optimistic assumptions and hidden costs.",
       risks: ["Demand may not hold", "Constraint violation under stress"],
-      recommendation: "Require evidence on the weakest assumption before committing.",
-      confidence: 0.68,
-      dissent: "Disagree with rushing the leading option without a kill criterion.",
+      recommendation: "[Stub] Require evidence on the weakest assumption before committing.",
+      confidence: 0.5,
+      dissent: "[Stub] Disagree with rushing the leading option without a kill criterion.",
     },
     risk: {
-      stance: "Prioritize downside and irreversibility.",
-      risks: ["Irreversible capital lock-in", "Operational concentration risk"],
-      recommendation: "Prefer the option with reversible steps and explicit mitigations.",
-      confidence: 0.7,
+      stance: "[Stub] Prioritize downside and irreversibility.",
+      risks: ["Irreversible lock-in", "Concentration risk"],
+      recommendation: "[Stub] Prefer the option with reversible steps and explicit mitigations.",
+      confidence: 0.5,
       dissent: "",
     },
     pragmatist: {
-      stance: "Prefer feasible paths given capacity and constraints.",
+      stance: "[Stub] Prefer feasible paths given capacity and constraints.",
       risks: ["Execution bandwidth", "Coordination overhead"],
-      recommendation: "Choose the option the Operator can actually staff this quarter.",
-      confidence: 0.74,
-      dissent: "Reject theoretically optimal paths that exceed capacity.",
+      recommendation: "[Stub] Choose the option you can actually staff and fund this quarter.",
+      confidence: 0.5,
+      dissent: "[Stub] Reject theoretically optimal paths that exceed capacity.",
     },
   };
 
-  const base = templates[seatKey] ?? {
-    stance: `Structured perspective from ${seatKey}.`,
-    risks: ["Incomplete information"],
-    recommendation: "Weigh tradeoffs against the frozen specification.",
-    confidence: 0.55,
-    dissent: "",
-  };
+  return (
+    templates[seatKey] ?? {
+      stance: `[Stub] Structured perspective from ${seatKey}.`,
+      risks: ["Incomplete information"],
+      recommendation: "[Stub] Weigh tradeoffs against the frozen specification.",
+      confidence: 0.5,
+      dissent: "",
+    }
+  );
+}
 
-  return {
-    ...base,
-    stub: true,
-    seatKey,
-  };
+type Targets = {
+  options: Array<{ id: string; label: string }>;
+  criteria: Array<{ criterion: string; weight: number }>;
+};
+
+function parseTargets(prompt: string): Targets {
+  const line = prompt.split("\n").find((l) => l.startsWith(ASSESSMENT_TARGETS_MARKER));
+  if (!line) return { options: [], criteria: [] };
+  try {
+    const parsed = JSON.parse(line.slice(ASSESSMENT_TARGETS_MARKER.length).trim()) as Targets;
+    return {
+      options: Array.isArray(parsed.options) ? parsed.options : [],
+      criteria: Array.isArray(parsed.criteria) ? parsed.criteria : [],
+    };
+  } catch {
+    return { options: [], criteria: [] };
+  }
 }
 
 function stubAssessment(request: LlmCompletionRequest): Record<string, unknown> {
-  const user = [...request.messages].reverse().find((m) => m.role === "user")?.content ?? "";
-
+  const user = lastUser(request);
   if (user.includes("FORCE_FAIL")) {
     throw new Error("Stub LLM forced assessment failure");
   }
+  const targets = parseTargets(user);
 
-  const optionMatches = [...user.matchAll(/- \[([^\]]+)\] (.+?)(?: \(|$)/gm)];
-  const options =
-    optionMatches.length > 0
-      ? optionMatches.map((m, index) => ({
-          optionId: m[1],
-          optionLabel: m[2].trim(),
-          overall: Math.max(0.45, 0.82 - index * 0.12),
-          criteria: [
-            {
-              criterion: "Success criteria fit",
-              score: Math.max(0.4, 0.8 - index * 0.1),
-              note: "Stub score vs stated criteria",
-            },
-            {
-              criterion: "Constraint safety",
-              score: Math.max(0.45, 0.78 - index * 0.08),
-            },
-          ],
-        }))
-      : [
-          {
-            optionId: "opt_1",
-            optionLabel: "Leading option",
-            overall: 0.74,
-            criteria: [
-              { criterion: "Success criteria fit", score: 0.76 },
-              { criterion: "Constraint safety", score: 0.7 },
-            ],
-          },
-          {
-            optionId: "opt_2",
-            optionLabel: "Alternative option",
-            overall: 0.61,
-            criteria: [
-              { criterion: "Success criteria fit", score: 0.58 },
-              { criterion: "Constraint safety", score: 0.72 },
-            ],
-          },
-        ];
-
-  const top = options[0];
-
+  // Neutral placeholder scores: the stub does not pretend to rank options.
   return {
-    stub: true,
+    summary:
+      "Stub assessment — no AI provider is configured, so every option gets a neutral 0.50 on every criterion. Set OPENAI_API_KEY for a real assessment.",
     tradeoffs: [
       {
-        title: "Speed vs reversibility",
-        description:
-          "Faster options lock capital sooner; slower paths keep optionality but delay learning.",
-        favors: top?.optionLabel,
-      },
-      {
-        title: "Capacity vs ambition",
-        description:
-          "Council seats disagree on whether current capacity can absorb the leading path.",
-        favors: options[1]?.optionLabel,
+        title: "[Stub] Speed vs reversibility",
+        description: "Placeholder tradeoff. A real assessor would name the tradeoffs that separate your options.",
+        favorsOptionId: null,
       },
     ],
-    scores: {
-      summary: "Stub Assessment scores options against success criteria and constraints.",
-      options,
-    },
-    recommendation: `Non-binding: lean toward "${top?.optionLabel ?? "the leading option"}" if the Operator accepts the top risks from deliberation. You decide — Assessment does not create a DecisionRecord.`,
-    confidence: 0.69,
+    optionScores: targets.options.map((o) => ({
+      optionId: o.id,
+      criteria: targets.criteria.map((c) => ({
+        criterion: c.criterion,
+        score: 0.5,
+        rationale: "Stub placeholder score.",
+      })),
+    })),
+    recommendation:
+      "Stub assessment: no recommendation. Options are not ranked. Use the council perspectives and your own judgment, or configure OPENAI_API_KEY.",
+    confidence: 0.5,
   };
 }
 
@@ -143,32 +130,27 @@ export class StubLlmAdapter implements LlmPort {
     if (request.schemaName === "perspective") {
       return {
         content: JSON.stringify(stubPerspective(request)),
-        provider: "stub",
-        model: "stub-m3-perspective",
+        provider: STUB_PROVIDER,
+        model: "stub-perspective",
       };
     }
 
     if (request.schemaName === "assessment") {
       return {
         content: JSON.stringify(stubAssessment(request)),
-        provider: "stub",
-        model: "stub-m4-assessment",
+        provider: STUB_PROVIDER,
+        model: "stub-assessment",
       };
     }
 
-    const lastUser = [...request.messages].reverse().find((m) => m.role === "user");
     return {
       content: JSON.stringify({
         stub: true,
-        echo: lastUser?.content ?? "",
-        note: "Stub LLM completion for M1 foundation",
+        echo: lastUser(request),
+        note: "Stub LLM completion",
       }),
-      provider: "stub",
-      model: "stub-m1",
+      provider: STUB_PROVIDER,
+      model: "stub",
     };
   }
-}
-
-export function getLlmPort(): LlmPort {
-  return new StubLlmAdapter();
 }

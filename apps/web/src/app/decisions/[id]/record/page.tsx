@@ -3,7 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { DecisionJourney } from "@/components/decision-journey";
 import { RecordPanel } from "@/components/record-panel";
 import { getLatestAssessmentForDecision } from "@/lib/assessment";
-import { getSpecificationForOperator } from "@/lib/architect";
+import { getSpecificationForOperator, listAssumptionsForOperator } from "@/lib/architect";
+import { defaultReviewDate, todayIso } from "@/domain/review-schedule";
 import { getSession } from "@/lib/auth";
 import { canCreateDecisionRecord } from "@/domain/record";
 import { getDecisionRecordForOperator } from "@/lib/record";
@@ -26,6 +27,8 @@ export default async function RecordPage({ params }: PageProps) {
 
   const assessment = await getLatestAssessmentForDecision(id, session.id);
   const record = await getDecisionRecordForOperator(id, session.id);
+  const assumptionBundle = await listAssumptionsForOperator(id, session.id);
+  const today = todayIso();
 
   const canCreate =
     !record &&
@@ -100,6 +103,13 @@ export default async function RecordPage({ params }: PageProps) {
         canCreate={canCreate}
         blockedReason={blockedReason}
         initialRecord={record}
+        currentAssumptions={(assumptionBundle?.assumptions ?? []).map((a) => ({
+          statement: a.statement,
+          confidence: a.confidence,
+          status: a.status,
+        }))}
+        today={today}
+        defaultReviewDate={defaultReviewDate(today)}
       />
     </main>
   );

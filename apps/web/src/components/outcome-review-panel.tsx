@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { completeOutcomeReviewAction } from "@/app/learning-actions";
 import type { AssumptionConfidence, AssumptionStatus } from "@/domain/architect";
+import {
+  RESULT_VS_EXPECTATION,
+  RESULT_VS_EXPECTATION_LABELS,
+  type ResultVsExpectation,
+} from "@/domain/learning";
 import type { LessonView, OutcomeReviewView } from "@/lib/learning";
+import type { DecisionRecordView } from "@/lib/record";
 
 export type AssumptionRow = {
   id: string;
@@ -18,6 +24,7 @@ type Props = {
   canComplete: boolean;
   blockedReason: string | null;
   initialReview: OutcomeReviewView | null;
+  record: DecisionRecordView | null;
   initialLessons: LessonView[];
   assumptions: AssumptionRow[];
 };
@@ -30,9 +37,11 @@ export function OutcomeReviewPanel({
   canComplete,
   blockedReason,
   initialReview,
+  record,
   initialLessons,
   assumptions,
 }: Props) {
+  const [resultVsExpectation, setResultVsExpectation] = useState<ResultVsExpectation | "">("");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +78,7 @@ export function OutcomeReviewPanel({
       const result = await completeOutcomeReviewAction(decisionId, {
         verdict,
         notes,
+        resultVsExpectation,
         ...(lesson.trim() ? { lesson: lesson.trim() } : {}),
         ...(assumptionUpdates.length ? { assumptionUpdates } : {}),
       });
@@ -83,24 +93,12 @@ export function OutcomeReviewPanel({
   if (initialReview) {
     return (
       <div style={{ display: "grid", gap: "1.25rem" }}>
-        <section className="card" style={{ display: "grid", gap: "0.85rem" }}>
-          <header>
-            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Outcome Review</h2>
-            <p className="muted" style={{ margin: "0.35rem 0 0" }}>
-              Verdict versus expectations. No commitments or Execute checklist.
-            </p>
-          </header>
-          <div>
-            <h3 style={{ margin: "0 0 0.5rem", fontSize: "0.95rem" }}>Verdict</h3>
-            <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{initialReview.verdict}</p>
-          </div>
-          {initialReview.notes ? (
-            <div>
-              <h3 style={{ margin: "0 0 0.5rem", fontSize: "0.95rem" }}>Notes</h3>
-              <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{initialReview.notes}</p>
-            </div>
-          ) : null}
-        </section>
+        <ExpectedVsActual
+          record={record}
+          actual={initialReview.verdict}
+          comparison={initialReview.resultVsExpectation}
+          notes={initialReview.notes}
+        />
 
         <section className="card" style={{ display: "grid", gap: "0.75rem" }}>
           <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Lessons</h2>
@@ -166,25 +164,58 @@ export function OutcomeReviewPanel({
 
         {canComplete ? (
           <>
+            <ExpectedVsActual record={record} actual={null} comparison={null} notes="" />
+
             <div className="field">
-              <label htmlFor="verdict">Verdict vs expectations</label>
+              <label htmlFor="verdict">What actually happened?</label>
               <textarea
                 id="verdict"
                 rows={4}
                 value={verdict}
                 onChange={(e) => setVerdict(e.target.value)}
-                placeholder="Did outcomes match success criteria? What surprised you?"
+                placeholder="Describe the actual outcome against your expected outcome and success criteria."
               />
             </div>
 
+            <fieldset style={{ border: "none", margin: 0, padding: 0, display: "grid", gap: "0.45rem" }}>
+              <legend style={{ fontWeight: 600, marginBottom: "0.25rem" }}>
+                Compared with your prediction
+              </legend>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                {RESULT_VS_EXPECTATION.map((value) => (
+                  <label
+                    key={value}
+                    style={{
+                      display: "flex",
+                      gap: "0.4rem",
+                      alignItems: "center",
+                      padding: "0.45rem 0.7rem",
+                      borderRadius: 8,
+                      border: "1px solid var(--border)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="result-vs-expectation"
+                      value={value}
+                      checked={resultVsExpectation === value}
+                      onChange={() => setResultVsExpectation(value)}
+                    />
+                    {RESULT_VS_EXPECTATION_LABELS[value]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="field">
-              <label htmlFor="review-notes">Notes</label>
+              <label htmlFor="review-notes">Why did it differ (or not)?</label>
               <textarea
                 id="review-notes"
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional context for the review."
+                placeholder="Did the pre-mortem risks happen? Which assumptions held?"
               />
             </div>
 
@@ -288,7 +319,7 @@ export function OutcomeReviewPanel({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={pending || !verdict.trim()}
+                disabled={pending || !verdict.trim() || !resultVsExpectation}
                 onClick={complete}
               >
                 {pending ? "Saving…" : "Complete Outcome Review"}
@@ -298,5 +329,90 @@ export function OutcomeReviewPanel({
         ) : null}
       </section>
     </div>
+  );
+}
+
+function ExpectedVsActual({
+  record,
+  actual,
+  comparison,
+  notes,
+}: {
+  record: DecisionRecordView | null;
+  actual: string | null;
+  comparison: ResultVsExpectation | null;
+  notes: string;
+}) {
+  const colStyle = {
+    border: "1px solid var(--border)",
+    borderRadius: 10,
+    padding: "0.85rem",
+    display: "grid",
+    gap: "0.5rem",
+    alignContent: "start",
+  } as const;
+  return (
+    <section className="card" style={{ display: "grid", gap: "0.85rem" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Expected vs actual</h2>
+        {comparison ? <span className="badge">{RESULT_VS_EXPECTATION_LABELS[comparison]}</span> : null}
+      </header>
+      <div
+        style={{
+          display: "grid",
+          gap: "0.85rem",
+          gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+        }}
+      >
+        <div style={colStyle}>
+          <h3 style={{ margin: 0, fontSize: "0.95rem" }}>
+            Expected
+            {record?.confidencePct !== null && record?.confidencePct !== undefined
+              ? ` · ${record.confidencePct}% confident`
+              : ""}
+          </h3>
+          {record?.expectedOutcome ? (
+            <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{record.expectedOutcome}</p>
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>
+              No prediction was recorded for this decision.
+            </p>
+          )}
+          {record?.preMortem ? (
+            <>
+              <strong style={{ fontSize: "0.85rem" }}>Pre-mortem</strong>
+              <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{record.preMortem}</p>
+            </>
+          ) : null}
+          {record?.keyAssumptions.length ? (
+            <>
+              <strong style={{ fontSize: "0.85rem" }}>Assumptions at decision time</strong>
+              <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
+                {record.keyAssumptions.map((a, i) => (
+                  <li key={`${i}-${a.statement.slice(0, 20)}`}>
+                    {a.statement}{" "}
+                    <span className="muted" style={{ fontSize: "0.85rem" }}>({a.confidence})</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+        <div style={colStyle}>
+          <h3 style={{ margin: 0, fontSize: "0.95rem" }}>Actual</h3>
+          {actual ? (
+            <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{actual}</p>
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>Fill in below.</p>
+          )}
+          {notes ? (
+            <>
+              <strong style={{ fontSize: "0.85rem" }}>Why it differed</strong>
+              <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{notes}</p>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </section>
   );
 }

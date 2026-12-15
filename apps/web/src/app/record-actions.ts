@@ -16,6 +16,10 @@ export async function createDecisionRecordAction(
     chosenOptions: Array<{ id: string; label: string; notes?: string }>;
     rationale: string;
     dissent?: string;
+    expectedOutcome: string;
+    confidencePct: number;
+    preMortem?: string;
+    reviewDueAt: string;
   },
 ): Promise<RecordActionState> {
   try {

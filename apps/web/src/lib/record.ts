@@ -1,12 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { assessmentReports, decisionRecords, decisions } from "@/db/schema";
+import { assessmentReports, assumptions, decisionRecords, decisions } from "@/db/schema";
 import {
   canCreateDecisionRecord,
   normalizeChosenOptions,
+  normalizeKeyAssumptions,
   parseDecisionRecordInput,
   type ChosenOption,
+  type DecisionRecordBody,
   type DecisionRecordInput,
+  type KeyAssumption,
 } from "@/domain/record";
 import { getLatestAssessmentForDecision } from "@/lib/assessment";
 import { getDecisionForOperator } from "@/lib/decisions";
@@ -19,6 +22,12 @@ export type DecisionRecordView = {
   dissent: string | null;
   createdByOperatorId: string;
   createdAt: Date;
+  /** Calibration (null on records created before migration 0002). */
+  expectedOutcome: string | null;
+  confidencePct: number | null;
+  preMortem: string | null;
+  keyAssumptions: KeyAssumption[];
+  reviewDueAt: string | null;
   /** Binding fields cannot be updated — exposed for UI honesty. */
   immutable: true;
 };
@@ -32,6 +41,11 @@ function mapRecord(row: typeof decisionRecords.$inferSelect): DecisionRecordView
     dissent: row.dissent,
     createdByOperatorId: row.createdByOperatorId,
     createdAt: row.createdAt,
+    expectedOutcome: row.expectedOutcome,
+    confidencePct: row.confidencePct,
+    preMortem: row.preMortem,
+    keyAssumptions: normalizeKeyAssumptions(row.keyAssumptions),
+    reviewDueAt: row.reviewDueAt,
     immutable: true,
   };
 }
@@ -74,11 +88,7 @@ export async function getDecisionRecordByIdForOperator(
 export async function createDecisionRecord(input: {
   decisionId: string;
   operatorId: string;
-  body: {
-    chosenOptions?: unknown;
-    rationale?: unknown;
-    dissent?: unknown;
-  };
+  body: DecisionRecordBody;
 }): Promise<{
   record: DecisionRecordView;
   decisionStatus: "decided";
@@ -130,6 +140,18 @@ export async function createDecisionRecord(input: {
     throw new Error("Completed AssessmentReport is required before DecisionRecord");
   }
 
+  // Freeze the assumptions as they stand at decision time.
+  const assumptionRows = await db
+    .select({
+      statement: assumptions.statement,
+      confidence: assumptions.confidence,
+      status: assumptions.status,
+    })
+    .from(assumptions)
+    .where(eq(assumptions.decisionId, input.decisionId))
+    .orderBy(asc(assumptions.createdAt));
+  const keyAssumptions: KeyAssumption[] = normalizeKeyAssumptions(assumptionRows);
+
   let row: typeof decisionRecords.$inferSelect;
   try {
     const [inserted] = await db
@@ -140,6 +162,11 @@ export async function createDecisionRecord(input: {
         rationale: parsed.rationale,
         dissent: parsed.dissent ?? null,
         createdByOperatorId: input.operatorId,
+        expectedOutcome: parsed.expectedOutcome,
+        confidencePct: parsed.confidencePct,
+        preMortem: parsed.preMortem ?? null,
+        keyAssumptions,
+        reviewDueAt: parsed.reviewDueAt,
       })
       .returning();
     row = inserted;

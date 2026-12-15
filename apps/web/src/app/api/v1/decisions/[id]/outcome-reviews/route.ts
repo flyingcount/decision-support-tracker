@@ -47,6 +47,7 @@ export async function POST(request: Request, context: RouteContext) {
   const body = (await request.json().catch(() => null)) as {
     verdict?: unknown;
     notes?: unknown;
+    resultVsExpectation?: unknown;
     lesson?: unknown;
     assumptionUpdates?: AssumptionLearningPatch[];
   } | null;

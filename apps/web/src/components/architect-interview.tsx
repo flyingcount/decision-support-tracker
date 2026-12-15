@@ -54,9 +54,10 @@ export function ArchitectInterview({ decisionId, question, context, initialDraft
       optionsUnderTest: optionsFromLines(optionsText),
       constraints: normalizeLines(constraintsText),
       successCriteria: normalizeLines(criteriaText),
+      criterionWeights: initialDraft?.criterionWeights ?? {},
       seatCharges: seats,
     }),
-    [framing, optionsText, constraintsText, criteriaText, seats],
+    [framing, optionsText, constraintsText, criteriaText, seats, initialDraft],
   );
 
   function validateCurrentStep(): string | null {

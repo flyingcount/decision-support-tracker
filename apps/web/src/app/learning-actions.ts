@@ -17,6 +17,7 @@ export async function completeOutcomeReviewAction(
   input: {
     verdict: string;
     notes: string;
+    resultVsExpectation: string;
     lesson?: string;
     assumptionUpdates?: Array<{
       assumptionId: string;
